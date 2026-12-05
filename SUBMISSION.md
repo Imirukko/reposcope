@@ -1,12 +1,12 @@
-# Навигация для преподавателя
+# Навигация
 
 Проект: **RepoScope** — анализатор здоровья Git-репозитория.
 
 ### Ссылки на успешные запуски CI:
 - **Quality CI (Успешный запуск на актуальном коде):** 
-  [Ссылка на запуск Quality CI](https://github.com/Imirukko/reposcope/actions/runs/47533131600)
+  [Ссылка на запуск Quality CI](https://github.com/Imirukko/reposcope/actions/runs/47556493616)
 - **Project CI (Успешный запуск и генерация отчета):** 
-  [Ссылка на запуск Project CI](https://github.com/Imirukko/reposcope/actions/runs/47533131656)
+  [Ссылка на запуск Project CI](https://github.com/Imirukko/reposcope/actions/runs/47556493616)
 
 ### Проверяемый результат (Project CI):
 - **Живой сайт с отчетом (GitHub Pages):** [https://imirukko.github.io/reposcope/](https://imirukko.github.io/reposcope/)
