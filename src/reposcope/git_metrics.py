@@ -12,7 +12,7 @@ def get_git_metrics(repo_path: Path) -> dict[str, Any]:
         repo = git.Repo(repo_path)
         commits = list(repo.iter_commits())
         authors = {commit.author.name for commit in commits}
-        
+
         return {
             "error": None,  # Теперь ключ всегда есть, тест не упадет
             "total_commits": len(commits),

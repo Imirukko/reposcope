@@ -23,12 +23,12 @@ def analyze(path: str, out: str) -> None:
     out_path = Path(out).resolve()
 
     click.echo(f"🔍 Анализ репозитория: {repo_path}")
-    
+
     git_data = get_git_metrics(repo_path)
     code_data = get_code_metrics(repo_path)
-    
+
     data = {"git": git_data, "code": code_data}
-    
+
     generate_reports(data, out_path)
     click.echo(f"✅ Отчеты успешно созданы в папке: {out_path}")
     click.echo("   - report.json")

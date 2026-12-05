@@ -1,7 +1,10 @@
+from pathlib import Path
+
 import git
 import pytest
-from pathlib import Path
+
 from reposcope.git_metrics import get_git_metrics
+
 
 @pytest.fixture
 def dummy_repo(tmp_path: Path) -> Path:
@@ -10,7 +13,7 @@ def dummy_repo(tmp_path: Path) -> Path:
     # Настраиваем юзера для временного репо
     repo.config_writer().set_value("user", "name", "Test User").release()
     repo.config_writer().set_value("user", "email", "test@example.com").release()
-    
+
     # Создаем файл и делаем коммит
     file = tmp_path / "test.txt"
     file.write_text("hello")
