@@ -41,6 +41,11 @@ jobs:
           # Запускаем наш инструмент на самом репозитории
           reposcope analyze . --out public
 
+      - name: Rename report for GitHub Pages
+        run: |
+          # GitHub Pages ищет index.html, поэтому копируем наш отчет
+          cp public/report.html public/index.html
+
       - name: Upload Report Artifact
         uses: actions/upload-artifact@v4
         with:
