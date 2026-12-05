@@ -72,5 +72,5 @@ def generate_reports(data: dict[str, Any], out_dir: Path) -> None:
 </body>
 </html>
 """
-    html_file = out_dir / "index.html"
+    html_file = out_dir / "report.html"
     html_file.write_text(html_content, encoding="utf-8")
