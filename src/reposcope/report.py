@@ -23,131 +23,152 @@ def generate_reports(data: dict[str, Any], out_dir: Path) -> None:
     loc = data["code"].get("total_lines", 0)
     complexity = data["code"].get("avg_complexity", 0.0)
 
-    # 2. Генерация HTML (современный дизайн)
+    # Сериализуем данные для передачи в JS
+    json_data_str = json.dumps(data, ensure_ascii=False)
+
+    # 2. Генерация HTML
     html_content = f"""
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="ru" data-theme="dark">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>RepoScope Report</title>
+    <title>RepoScope Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <style>
-        :root {{
-            --bg: #0d1117;
-            --card-bg: #161b22;
-            --border: #30363d;
-            --text: #c9d1d9;
-            --text-muted: #8b949e;
-            --accent: #58a6ff;
-            --success: #3fb950;
+        :root[data-theme="dark"] {{
+            --bg: #0d1117; --card-bg: #161b22; --border: #30363d;
+            --text: #c9d1d9; --text-muted: #8b949e;
+            --accent: #58a6ff; --success: #3fb950; --purple: #bc8cff;
+            --header-bg: rgba(13, 17, 23, 0.8);
+        }}
+        :root[data-theme="light"] {{
+            --bg: #f6f8fa; --card-bg: #ffffff; --border: #d0d7de;
+            --text: #24292f; --text-muted: #57606a;
+            --accent: #0969da; --success: #1a7f37; --purple: #8250df;
+            --header-bg: rgba(246, 248, 250, 0.8);
+        }}
+        * {{
+            box-sizing: border-box;
+            transition: background-color 0.3s, color 0.3s;
         }}
         body {{
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica,
                 Arial, sans-serif;
-            background-color: var(--bg);
-            color: var(--text);
-            margin: 0;
-            padding: 40px 20px;
-            display: flex;
-            flex-direction: column;
+            background-color: var(--bg); color: var(--text);
+            margin: 0; padding: 0;
+        }}
+        .header {{
+            position: sticky; top: 0; z-index: 100;
+            background: var(--header-bg); backdrop-filter: blur(10px);
+            border-bottom: 1px solid var(--border);
+            padding: 15px 40px; display: flex; justify-content: space-between;
             align-items: center;
         }}
-        .container {{
-            max-width: 900px;
-            width: 100%;
+        .header h1 {{
+            margin: 0; font-size: 1.5rem; font-weight: 700;
+            background: linear-gradient(90deg, var(--accent), var(--purple));
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
         }}
-        h1 {{
-            font-size: 2.5rem;
-            margin-bottom: 10px;
-            background: linear-gradient(90deg, #58a6ff, #bc8cff);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            text-align: center;
+        .header-controls {{ display: flex; gap: 15px; align-items: center; }}
+        .btn {{
+            background: var(--card-bg); border: 1px solid var(--border);
+            color: var(--text); padding: 8px 16px; border-radius: 6px;
+            cursor: pointer; font-weight: 600; text-decoration: none;
+            display: flex; align-items: center; gap: 8px; font-size: 0.9rem;
         }}
-        .subtitle {{
-            text-align: center;
-            color: var(--text-muted);
-            margin-bottom: 40px;
-            font-size: 1.1rem;
+        .btn:hover {{ border-color: var(--accent); color: var(--accent); }}
+        .container {{ max-width: 1000px; margin: 40px auto; padding: 0 20px; }}
+        .subtitle {{ color: var(--text-muted); margin-bottom: 30px; }}
+        .section-title {{
+            font-size: 1.2rem; border-bottom: 1px solid var(--border);
+            padding-bottom: 10px; margin-top: 40px; margin-bottom: 20px;
         }}
-        .grid {{
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-            gap: 20px;
-        }}
+        .grid {{ display: grid; gap: 20px; }}
+        .grid-2 {{ grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); }}
+        .grid-3 {{ grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }}
         .card {{
-            background-color: var(--card-bg);
-            border: 1px solid var(--border);
-            border-radius: 12px;
-            padding: 24px;
-            transition: transform 0.2s, box-shadow 0.2s;
-            display: flex;
-            flex-direction: column;
+            background-color: var(--card-bg); border: 1px solid var(--border);
+            border-radius: 12px; padding: 24px; display: flex;
+            flex-direction: column; cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s;
         }}
         .card:hover {{
-            transform: translateY(-5px);
-            box-shadow: 0 10px 20px rgba(0,0,0,0.3);
+            transform: translateY(-4px);
+            box-shadow: 0 8px 24px rgba(0,0,0,0.15);
             border-color: var(--accent);
         }}
         .card-header {{
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 16px;
+            display: flex; justify-content: space-between;
+            align-items: center; margin-bottom: 16px;
         }}
         .card-title {{
-            font-size: 1.1rem;
-            color: var(--text-muted);
-            font-weight: 600;
-            margin: 0;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
+            font-size: 0.9rem; color: var(--text-muted); font-weight: 600;
+            margin: 0; text-transform: uppercase; letter-spacing: 0.5px;
         }}
-        .icon {{
-            font-size: 1.5rem;
-        }}
+        .icon {{ font-size: 1.5rem; }}
         .metric-value {{
-            font-size: 3rem;
-            font-weight: 800;
-            color: var(--text);
-            line-height: 1;
-            margin-bottom: 8px;
+            font-size: 3rem; font-weight: 800; line-height: 1; margin-bottom: 8px;
         }}
-        .metric-value.success {{ color: var(--success); }}
-        .metric-value.accent {{ color: var(--accent); }}
-        .metric-label {{
-            color: var(--text-muted);
-            font-size: 0.9rem;
+        .accent {{ color: var(--accent); }}
+        .success {{ color: var(--success); }}
+        .metric-label {{ color: var(--text-muted); font-size: 0.85rem; }}
+        dialog {{
+            border: 1px solid var(--border); border-radius: 12px;
+            background: var(--card-bg); color: var(--text);
+            padding: 0; max-width: 600px; width: 100%;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.5);
         }}
-        .footer {{
-            margin-top: 60px;
-            text-align: center;
-            color: var(--text-muted);
-            font-size: 0.8rem;
+        dialog::backdrop {{
+            background: rgba(0,0,0,0.6); backdrop-filter: blur(2px);
         }}
-        .footer a {{
-            color: var(--accent);
-            text-decoration: none;
+        .modal-header {{
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 20px; border-bottom: 1px solid var(--border);
         }}
+        .modal-header h2 {{ margin: 0; font-size: 1.2rem; }}
+        .close-btn {{
+            background: none; border: none; font-size: 1.5rem;
+            color: var(--text-muted); cursor: pointer;
+        }}
+        .close-btn:hover {{ color: var(--text); }}
+        .modal-body {{ padding: 20px; }}
+        .author-list {{ list-style: none; padding: 0; margin: 0; }}
+        .author-list li {{
+            padding: 10px; border-bottom: 1px solid var(--border);
+            display: flex; align-items: center; gap: 10px;
+        }}
+        .chart-container {{ position: relative; height: 300px; width: 100%; }}
     </style>
 </head>
 <body>
-    <div class="container">
+    <header class="header">
         <h1>RepoScope Dashboard</h1>
-        <p class="subtitle">Анализ здоровья репозитория <b>{branch}</b></p>
+        <div class="header-controls">
+            <button class="btn" onclick="toggleTheme()" id="theme-btn">🌙 Тема</button>
+            <a href="https://github.com/Imirukko/reposcope" class="btn" target="_blank">
+                🐙 GitHub
+            </a>
+        </div>
+    </header>
 
-        <div class="grid">
-            <!-- Git Metrics -->
-            <div class="card">
+    <div class="container">
+        <p class="subtitle">
+            Анализ ветки <b>{branch}</b>. Нажми на карточку для деталей.
+        </p>
+
+        <h2 class="section-title">📦 Git Метрики</h2>
+        <div class="grid grid-2">
+            <div class="card" onclick="openModal('commits')">
                 <div class="card-header">
                     <h3 class="card-title">Всего коммитов</h3>
-                    <span class="icon">📦</span>
+                    <span class="icon">📝</span>
                 </div>
                 <div class="metric-value accent">{commits}</div>
                 <div class="metric-label">История изменений</div>
             </div>
 
-            <div class="card">
+            <div class="card" onclick="openModal('authors')">
                 <div class="card-header">
                     <h3 class="card-title">Авторы</h3>
                     <span class="icon">👥</span>
@@ -155,27 +176,29 @@ def generate_reports(data: dict[str, Any], out_dir: Path) -> None:
                 <div class="metric-value accent">{authors}</div>
                 <div class="metric-label">Уникальные контрибьюторы</div>
             </div>
+        </div>
 
-            <!-- Code Metrics -->
-            <div class="card">
+        <h2 class="section-title">🐍 Код Метрики</h2>
+        <div class="grid grid-3">
+            <div class="card" onclick="openModal('files')">
                 <div class="card-header">
                     <h3 class="card-title">Python файлы</h3>
-                    <span class="icon">🐍</span>
+                    <span class="icon">📁</span>
                 </div>
                 <div class="metric-value success">{py_files}</div>
-                <div class="metric-label">Проанализировано файлов</div>
+                <div class="metric-label">Проанализировано</div>
             </div>
 
-            <div class="card">
+            <div class="card" onclick="openModal('loc')">
                 <div class="card-header">
-                    <h3 class="card-title">Строк кода (LOC)</h3>
-                    <span class="icon">📝</span>
+                    <h3 class="card-title">Строк кода</h3>
+                    <span class="icon">💻</span>
                 </div>
                 <div class="metric-value success">{loc}</div>
-                <div class="metric-label">Всего строк кода</div>
+                <div class="metric-label">LOC</div>
             </div>
 
-            <div class="card">
+            <div class="card" onclick="openModal('complexity')">
                 <div class="card-header">
                     <h3 class="card-title">Сложность</h3>
                     <span class="icon">🧠</span>
@@ -186,10 +209,156 @@ def generate_reports(data: dict[str, Any], out_dir: Path) -> None:
         </div>
     </div>
 
-    <div class="footer">
-        Сгенерировано инструментом <b>RepoScope</b><br>
-        Проект доступен на <a href="https://github.com/Imirukko/reposcope">GitHub</a>
-    </div>
+    <dialog id="info-modal">
+        <div class="modal-header">
+            <h2 id="modal-title">Заголовок</h2>
+            <button class="close-btn" onclick="closeModal()">×</button>
+        </div>
+        <div class="modal-body" id="modal-body"></div>
+    </dialog>
+
+    <script>
+        const data = {json_data_str};
+        const themeBtn = document.getElementById('theme-btn');
+        const modal = document.getElementById('info-modal');
+        let currentChart = null;
+
+        function closeModal() {{
+            modal.close();
+        }}
+
+        function updateThemeBtn(theme) {{
+            const isDark = theme === 'dark';
+            themeBtn.innerText = isDark ? '🌙 Тема' : '☀️ Тема';
+        }}
+
+        function toggleTheme() {{
+            const html = document.documentElement;
+            const currentTheme = html.getAttribute('data-theme');
+            const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
+            html.setAttribute('data-theme', newTheme);
+            updateThemeBtn(newTheme);
+            localStorage.setItem('theme', newTheme);
+        }}
+
+        const savedTheme = localStorage.getItem('theme') || 'dark';
+        document.documentElement.setAttribute('data-theme', savedTheme);
+        updateThemeBtn(savedTheme);
+
+        function openModal(type) {{
+            const modalTitle = document.getElementById('modal-title');
+            const modalBody = document.getElementById('modal-body');
+            modalTitle.innerText = '';
+            modalBody.innerHTML = '';
+
+            if (currentChart) {{
+                currentChart.destroy();
+                currentChart = null;
+            }}
+
+            if (type === 'authors') {{
+                modalTitle.innerText = 'Топ авторов';
+                const list = document.createElement('ul');
+                list.className = 'author-list';
+                data.git.authors.forEach(author => {{
+                    const li = document.createElement('li');
+                    li.innerHTML = `<span>👤</span> ${{author}}`;
+                    list.appendChild(li);
+                }});
+                if (data.git.authors.length === 0) {{
+                    list.innerHTML = '<li>Нет данных</li>';
+                }}
+                modalBody.appendChild(list);
+            }} else {{
+                modalTitle.innerText = 'Визуализация';
+                const chartDiv = document.createElement('div');
+                chartDiv.className = 'chart-container';
+                const canvas = document.createElement('canvas');
+                chartDiv.appendChild(canvas);
+                modalBody.appendChild(chartDiv);
+
+                let chartData = {{}};
+                let chartType = 'bar';
+                const textColor = getComputedStyle(document.body)
+                    .getPropertyValue('--text');
+                const mutedColor = getComputedStyle(document.body)
+                    .getPropertyValue('--text-muted');
+
+                if (type === 'commits') {{
+                    modalTitle.innerText = 'Всего коммитов';
+                    chartType = 'doughnut';
+                    chartData = {{
+                        labels: ['Сделано коммитов'],
+                        datasets: [{{
+                            data: [data.git.total_commits],
+                            backgroundColor: ['#58a6ff'],
+                            borderWidth: 0
+                        }}]
+                    }};
+                }} else if (type === 'files') {{
+                    modalTitle.innerText = 'Python файлы';
+                    chartType = 'doughnut';
+                    chartData = {{
+                        labels: ['Python файлы', 'Другие'],
+                        datasets: [{{
+                            data: [data.code.python_files, 1],
+                            backgroundColor: ['#3fb950', '#30363d'],
+                            borderWidth: 0
+                        }}]
+                    }};
+                }} else if (type === 'loc') {{
+                    modalTitle.innerText = 'Строки кода';
+                    chartType = 'bar';
+                    chartData = {{
+                        labels: ['LOC'],
+                        datasets: [{{
+                            label: 'Строк',
+                            data: [data.code.total_lines],
+                            backgroundColor: ['#3fb950'],
+                            borderRadius: 6
+                        }}]
+                    }};
+                }} else if (type === 'complexity') {{
+                    modalTitle.innerText = 'Средняя сложность';
+                    chartType = 'bar';
+                    chartData = {{
+                        labels: ['Сложность'],
+                        datasets: [{{
+                            label: 'Баллы',
+                            data: [data.code.avg_complexity],
+                            backgroundColor: [
+                                data.code.avg_complexity > 5
+                                    ? '#f85149' : '#3fb950'
+                            ],
+                            borderRadius: 6
+                        }}]
+                    }};
+                }}
+
+                currentChart = new Chart(canvas, {{
+                    type: chartType,
+                    data: chartData,
+                    options: {{
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {{
+                            legend: {{ labels: {{ color: textColor }} }}
+                        }},
+                        scales: chartType === 'bar' ? {{
+                            y: {{
+                                beginAtZero: true,
+                                ticks: {{ color: mutedColor }}
+                            }},
+                            x: {{
+                                ticks: {{ color: mutedColor }}
+                            }}
+                        }} : {{}}
+                    }}
+                }});
+            }}
+            modal.showModal();
+        }}
+    </script>
 </body>
 </html>
 """
