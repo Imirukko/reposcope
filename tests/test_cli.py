@@ -18,4 +18,4 @@ def test_cli_analyze(tmp_path: Path) -> None:
 
     # Проверяем, что файлы реально появились
     assert (out_dir / "report.json").exists()
-    assert (out_dir / "index.html").exists()
+    assert (out_dir / "report.html").exists()
