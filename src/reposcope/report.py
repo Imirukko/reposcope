@@ -17,10 +17,11 @@ def generate_reports(data: dict[str, Any], out_dir: Path) -> None:
 
     # Достаем переменные
     commits = data["git"].get("total_commits", 0)
-    authors = data["git"].get("authors_count", 0)
     branch = data["git"].get("branch", "unknown")
     py_files = data["code"].get("python_files", 0)
-    loc = data["code"].get("total_lines", 0)
+    sloc = data["code"].get("sloc", 0)
+    data["code"].get("comments", 0)
+    data["code"].get("blank", 0)
     complexity = data["code"].get("avg_complexity", 0.0)
 
     json_data_str = json.dumps(data, ensure_ascii=False)
@@ -34,7 +35,6 @@ def generate_reports(data: dict[str, Any], out_dir: Path) -> None:
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>RepoScope Dashboard</title>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.0.0"></script>
     <style>
         :root[data-theme="dark"] {{
             --bg: #0d1117; --card-bg: #161b22; --border: #30363d;
@@ -85,8 +85,7 @@ def generate_reports(data: dict[str, Any], out_dir: Path) -> None:
             padding-bottom: 10px; margin-top: 40px; margin-bottom: 20px;
         }}
         .grid {{ display: grid; gap: 20px; }}
-        .grid-2 {{ grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); }}
-        .grid-3 {{ grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }}
+        .grid-2 {{ grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }}
         .card {{
             background-color: var(--card-bg); border: 1px solid var(--border);
             border-radius: 12px; padding: 24px; display: flex;
@@ -135,15 +134,46 @@ def generate_reports(data: dict[str, Any], out_dir: Path) -> None:
         .modal-body {{ padding: 20px; }}
         .author-list {{ list-style: none; padding: 0; margin: 0; }}
         .author-list li {{
-            padding: 12px 10px; border-bottom: 1px solid var(--border);
+            padding: 10px; border-bottom: 1px solid var(--border);
             display: flex; align-items: center; justify-content: space-between;
         }}
-        .author-name {{ display: flex; align-items: center; gap: 10px; }}
+        .author-info {{ display: flex; align-items: center; gap: 12px; }}
+        .avatar {{
+            width: 32px; height: 32px; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            color: white; font-weight: bold; font-size: 1.1rem;
+        }}
         .author-count {{
             color: var(--text-muted); font-size: 0.9rem; font-weight: 600;
             background: var(--border); padding: 4px 8px; border-radius: 12px;
         }}
-        .chart-container {{ position: relative; height: 300px; width: 100%; }}
+        .composition-stats {{
+            display: flex; flex-direction: column; gap: 15px;
+        }}
+        .stat-row {{
+            display: flex; justify-content: space-between;
+            padding-bottom: 10px; border-bottom: 1px solid var(--border);
+        }}
+        .stat-label {{ color: var(--text-muted); }}
+        .stat-value {{ font-weight: bold; }}
+        .progress-container {{ margin: 20px 0; }}
+        .progress-bar {{
+            height: 16px; border-radius: 8px; background: var(--border);
+            position: relative; overflow: hidden;
+        }}
+        .progress-fill {{
+            height: 100%; border-radius: 8px;
+            transition: width 1s ease-in-out;
+        }}
+        .progress-labels {{
+            display: flex; justify-content: space-between;
+            margin-top: 8px; color: var(--text-muted); font-size: 0.9rem;
+        }}
+        .explanation {{
+            background: var(--bg); border: 1px solid var(--border);
+            border-radius: 8px; padding: 12px; margin-top: 20px;
+            font-size: 0.9rem; color: var(--text-muted); line-height: 1.4;
+        }}
     </style>
 </head>
 <body>
@@ -164,27 +194,18 @@ def generate_reports(data: dict[str, Any], out_dir: Path) -> None:
 
         <h2 class="section-title">📦 Git Метрики</h2>
         <div class="grid grid-2">
-            <div class="card" onclick="openModal('commits')">
+            <div class="card" onclick="openModal('git')">
                 <div class="card-header">
-                    <h3 class="card-title">Всего коммитов</h3>
-                    <span class="icon">📝</span>
-                </div>
-                <div class="metric-value accent">{commits}</div>
-                <div class="metric-label">История изменений</div>
-            </div>
-
-            <div class="card" onclick="openModal('authors')">
-                <div class="card-header">
-                    <h3 class="card-title">Авторы</h3>
+                    <h3 class="card-title">История и Авторы</h3>
                     <span class="icon">👥</span>
                 </div>
-                <div class="metric-value accent">{authors}</div>
-                <div class="metric-label">Уникальные контрибьюторы</div>
+                <div class="metric-value accent">{commits}</div>
+                <div class="metric-label">Всего коммитов</div>
             </div>
         </div>
 
         <h2 class="section-title">🐍 Код Метрики</h2>
-        <div class="grid grid-3">
+        <div class="grid grid-2">
             <div class="card" onclick="openModal('files')">
                 <div class="card-header">
                     <h3 class="card-title">Python файлы</h3>
@@ -194,15 +215,17 @@ def generate_reports(data: dict[str, Any], out_dir: Path) -> None:
                 <div class="metric-label">Проанализировано</div>
             </div>
 
-            <div class="card" onclick="openModal('loc')">
+            <div class="card" onclick="openModal('composition')">
                 <div class="card-header">
-                    <h3 class="card-title">Строк кода</h3>
+                    <h3 class="card-title">Состав кода</h3>
                     <span class="icon">💻</span>
                 </div>
-                <div class="metric-value success">{loc}</div>
-                <div class="metric-label">LOC</div>
+                <div class="metric-value success">{sloc}</div>
+                <div class="metric-label">Строк чистого кода</div>
             </div>
+        </div>
 
+        <div class="grid grid-2" style="margin-top: 20px;">
             <div class="card" onclick="openModal('complexity')">
                 <div class="card-header">
                     <h3 class="card-title">Сложность</h3>
@@ -223,35 +246,38 @@ def generate_reports(data: dict[str, Any], out_dir: Path) -> None:
     </dialog>
 
     <script>
-        // Регистрируем плагин для отображения цифр на графиках
-        Chart.register(ChartDataLabels);
-
         const data = {json_data_str};
         const themeBtn = document.getElementById('theme-btn');
         const modal = document.getElementById('info-modal');
         let currentChart = null;
 
-        function closeModal() {{
-            modal.close();
-        }}
-
+        function closeModal() {{ modal.close(); }}
         function updateThemeBtn(theme) {{
-            const isDark = theme === 'dark';
-            themeBtn.innerText = isDark ? '🌙 Тема' : '☀️ Тема';
+            themeBtn.innerText = theme === 'dark' ? '🌙 Тема' : '☀️ Тема';
         }}
-
         function toggleTheme() {{
             const html = document.documentElement;
-            const currentTheme = html.getAttribute('data-theme');
-            const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
+            const newTheme = html.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
             html.setAttribute('data-theme', newTheme);
             updateThemeBtn(newTheme);
             localStorage.setItem('theme', newTheme);
         }}
-
         const savedTheme = localStorage.getItem('theme') || 'dark';
         document.documentElement.setAttribute('data-theme', savedTheme);
         updateThemeBtn(savedTheme);
+
+        function stringToColor(str) {{
+            let hash = 0;
+            for (let i = 0; i < str.length; i++) {{
+                hash = str.charCodeAt(i) + ((hash << 5) - hash);
+            }}
+            let color = '#';
+            for (let i = 0; i < 3; i++) {{
+                let value = (hash >> (i * 8)) & 0xFF;
+                color += ('00' + value.toString(16)).substr(-2);
+            }}
+            return color;
+        }}
 
         function openModal(type) {{
             const modalTitle = document.getElementById('modal-title');
@@ -264,16 +290,24 @@ def generate_reports(data: dict[str, Any], out_dir: Path) -> None:
                 currentChart = null;
             }}
 
-            if (type === 'authors') {{
-                modalTitle.innerText = 'Топ авторов';
+            if (type === 'git') {{
+                modalTitle.innerText = 'История и Авторы';
                 const list = document.createElement('ul');
                 list.className = 'author-list';
 
                 Object.entries(data.git.authors).forEach(([name, count]) => {{
                     const li = document.createElement('li');
+                    const bgColor = stringToColor(name);
+                    const initial = name.charAt(0).toUpperCase();
+
+                    const avatarStyle = `background-color: ${{bgColor}}`;
+                    const avatarHtml = `<div class="avatar" style="${{avatarStyle}}">` +
+                        `${{initial}}</div>`;
+
                     li.innerHTML = `
-                        <div class="author-name">
-                            <span>👤</span> ${{name}}
+                        <div class="author-info">
+                            ${{avatarHtml}}
+                            <span>${{name}}</span>
                         </div>
                         <div class="author-count">${{count}} коммитов</div>
                     `;
@@ -284,114 +318,78 @@ def generate_reports(data: dict[str, Any], out_dir: Path) -> None:
                     list.innerHTML = '<li>Нет данных</li>';
                 }}
                 modalBody.appendChild(list);
-            }} else {{
-                modalTitle.innerText = 'Визуализация';
+            }}
+            else if (type === 'composition') {{
+                modalTitle.innerText = 'Состав кода';
+                const statsDiv = document.createElement('div');
+                statsDiv.className = 'composition-stats';
+                statsDiv.innerHTML = `
+                    <div class="stat-row">
+                        <span class="stat-label">Строк кода (SLOC)</span>
+                        <span class="stat-value success">${{data.code.sloc}}</span>
+                    </div>
+                    <div class="stat-row">
+                        <span class="stat-label">Комментарии</span>
+                        <span class="stat-value accent">${{data.code.comments}}</span>
+                    </div>
+                    <div class="stat-row">
+                        <span class="stat-label">Пустые строки</span>
+                        <span class="stat-value">${{data.code.blank}}</span>
+                    </div>
+                `;
+                modalBody.appendChild(statsDiv);
+            }}
+            else if (type === 'complexity') {{
+                modalTitle.innerText = 'Сложность (0-10)';
+                const percentage = Math.min(100, (data.code.avg_complexity / 10) * 100);
+                const barColor = data.code.avg_complexity > 5 ? '#f85149' : '#3fb950';
+
+                const container = document.createElement('div');
+                container.className = 'progress-container';
+                const barStyle = `width: ${{percentage}}%; background: ${{barColor}};`;
+                container.innerHTML = `
+                    <div class="progress-bar">
+                        <div class="progress-fill" style="${{barStyle}}"></div>
+                    </div>
+                    <div class="progress-labels">
+                        <span>0</span><span>5</span><span>10</span>
+                    </div>
+                `;
+                modalBody.appendChild(container);
+            }}
+            else if (type === 'files') {{
+                modalTitle.innerText = 'Python файлы';
                 const chartDiv = document.createElement('div');
                 chartDiv.className = 'chart-container';
                 const canvas = document.createElement('canvas');
                 chartDiv.appendChild(canvas);
                 modalBody.appendChild(chartDiv);
 
-                let chartData = {{}};
-                let chartType = 'bar';
-                let customOptions = {{}};
-
                 const textColor = getComputedStyle(document.body)
                     .getPropertyValue('--text');
-                const mutedColor = getComputedStyle(document.body)
-                    .getPropertyValue('--text-muted');
-
-                if (type === 'commits') {{
-                    modalTitle.innerText = 'Всего коммитов';
-                    chartType = 'doughnut';
-                    chartData = {{
-                        labels: ['Коммиты'],
-                        datasets: [{{
-                            data: [data.git.total_commits],
-                            backgroundColor: ['#58a6ff'],
-                            borderWidth: 0
-                        }}]
-                    }};
-                }} else if (type === 'files') {{
-                    modalTitle.innerText = 'Python файлы';
-                    chartType = 'doughnut';
-                    chartData = {{
-                        labels: ['Python', 'Остальные'],
-                        datasets: [{{
-                            data: [data.code.python_files, 1],
-                            backgroundColor: ['#3fb950', '#30363d'],
-                            borderWidth: 0
-                        }}]
-                    }};
-                }} else if (type === 'loc') {{
-                    modalTitle.innerText = 'Строки кода (LOC)';
-                    chartType = 'bar';
-                    chartData = {{
-                        labels: ['Строк кода'],
-                        datasets: [{{
-                            label: 'Строк',
-                            data: [data.code.total_lines],
-                            backgroundColor: ['#3fb950'],
-                            borderRadius: 6
-                        }}]
-                    }};
-                    customOptions = {{
-                        indexAxis: 'y', // Горизонтальный бар
-                        scales: {{
-                            x: {{ ticks: {{ color: mutedColor }} }},
-                            y: {{ ticks: {{ color: textColor }} }}
-                        }}
-                    }};
-                }} else if (type === 'complexity') {{
-                    modalTitle.innerText = 'Сложность (0-10)';
-                    chartType = 'doughnut';
-                    // Спидометр: считаем остаток до 10
-                    const maxScore = 10;
-                    const currentScore = data.code.avg_complexity;
-                    const remainingScore = Math.max(0, maxScore - currentScore);
-
-                    chartData = {{
-                        labels: ['Сложность', 'Запас'],
-                        datasets: [{{
-                            data: [currentScore, remainingScore],
-                            backgroundColor: [
-                                currentScore > 5 ? '#f85149' : '#3fb950',
-                                'transparent'
-                            ],
-                            borderWidth: 0,
-                            circumference: 180, // Полукруг
-                            rotation: 270 // Поворот, чтобы было похоже на спидометр
-                        }}]
-                    }};
-                }}
-
-                // Настройки для цифр на графиках
-                const datalabelsConfig = {{
-                    color: textColor,
-                    font: {{ weight: 'bold', size: 16 }},
-                    formatter: (value, context) => {{
-                        // Не показываем цифру для прозрачного сектора
-                        if (context.dataset.backgroundColor[context.dataIndex] === 'transparent') {{
-                            return null;
-                        }}
-                        return value;
-                    }}
-                }};
+                const borderColor = getComputedStyle(document.body)
+                    .getPropertyValue('--border');
 
                 currentChart = new Chart(canvas, {{
-                    type: chartType,
-                    data: chartData,
+                    type: 'doughnut',
+                    data: {{
+                        labels: ['Python файлы', 'Другие'],
+                        datasets: [{{
+                            data: [data.code.python_files, 1],
+                            backgroundColor: ['#3fb950', borderColor],
+                            borderWidth: 0
+                        }}]
+                    }},
                     options: {{
                         responsive: true,
                         maintainAspectRatio: false,
                         plugins: {{
-                            legend: {{
-                                labels: {{ color: textColor }},
-                                display: chartType === 'doughnut' && type !== 'complexity'
-                            }},
-                            datalabels: datalabelsConfig
+                            legend: {{ labels: {{ color: textColor }} }}
                         }},
-                        ...customOptions
+                        scales: {{
+                            x: {{ grid: {{ color: borderColor }} }},
+                            y: {{ grid: {{ color: borderColor }} }}
+                        }}
                     }}
                 }});
             }}

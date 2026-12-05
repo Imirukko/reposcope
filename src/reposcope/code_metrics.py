@@ -4,13 +4,17 @@ from pathlib import Path
 from typing import Any
 
 import radon.complexity as radon_cc
+import radon.raw as radon_raw
 
 
 def get_code_metrics(repo_path: Path) -> dict[str, Any]:
-    """Анализирует Python-файлы: строки кода и сложность."""
+    """Анализирует Python-файлы: строки кода, комментарии и сложность."""
     total_lines = 0
     total_complexity = 0
     files_count = 0
+    sloc_total = 0
+    comments_total = 0
+    blank_total = 0
 
     # Ищем все .py файлы, игнорируя виртуальные окружения и сам .git
     for p in repo_path.rglob("*.py"):
@@ -25,6 +29,12 @@ def get_code_metrics(repo_path: Path) -> dict[str, Any]:
             # Считаем сложность
             blocks = radon_cc.cc_visit(content)
             total_complexity += sum(b.complexity for b in blocks)
+
+            # Считаем сырую статистику (код, комменты, пустые строки)
+            raw_metrics = radon_raw.analyze(content)
+            sloc_total += raw_metrics.sloc
+            comments_total += raw_metrics.comments
+            blank_total += raw_metrics.blank
         except Exception:
             pass  # Пропускаем битые или нечитаемые файлы
 
@@ -34,4 +44,7 @@ def get_code_metrics(repo_path: Path) -> dict[str, Any]:
         "python_files": files_count,
         "total_lines": total_lines,
         "avg_complexity": avg_complexity,
+        "sloc": sloc_total,          # Source Lines of Code (чистый код)
+        "comments": comments_total,  # Количество комментариев
+        "blank": blank_total,        # Пустые строки
     }
