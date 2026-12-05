@@ -14,6 +14,7 @@ def get_git_metrics(repo_path: Path) -> dict[str, Any]:
         authors = {commit.author.name for commit in commits}
         
         return {
+            "error": None,  # Теперь ключ всегда есть, тест не упадет
             "total_commits": len(commits),
             "authors_count": len(authors),
             "authors": list(authors)[:5],  # Топ-5 авторов
