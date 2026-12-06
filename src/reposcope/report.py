@@ -20,8 +20,8 @@ def generate_reports(data: dict[str, Any], out_dir: Path) -> None:
     branch = data["git"].get("branch", "unknown")
     py_files = data["code"].get("python_files", 0)
     sloc = data["code"].get("sloc", 0)
-    comments = data["code"].get("comments", 0)
-    blank = data["code"].get("blank", 0)
+    data["code"].get("comments", 0)
+    data["code"].get("blank", 0)
     complexity = data["code"].get("avg_complexity", 0.0)
 
     json_data_str = json.dumps(data, ensure_ascii=False)
@@ -224,7 +224,7 @@ def generate_reports(data: dict[str, Any], out_dir: Path) -> None:
                 <div class="metric-label">Строк чистого кода</div>
             </div>
         </div>
-        
+
         <div class="grid grid-2" style="margin-top: 20px;">
             <div class="card" onclick="openModal('complexity')">
                 <div class="card-header">
@@ -284,7 +284,7 @@ def generate_reports(data: dict[str, Any], out_dir: Path) -> None:
             const modalBody = document.getElementById('modal-body');
             modalTitle.innerText = '';
             modalBody.innerHTML = '';
-            
+
             if (currentChart) {{
                 currentChart.destroy();
                 currentChart = null;
@@ -294,16 +294,16 @@ def generate_reports(data: dict[str, Any], out_dir: Path) -> None:
                 modalTitle.innerText = 'История и Авторы';
                 const list = document.createElement('ul');
                 list.className = 'author-list';
-                
+
                 Object.entries(data.git.authors).forEach(([name, count]) => {{
                     const li = document.createElement('li');
                     const bgColor = stringToColor(name);
                     const initial = name.charAt(0).toUpperCase();
-                    
+
                     const avatarStyle = `background-color: ${{bgColor}}`;
                     const avatarHtml = `<div class="avatar" style="${{avatarStyle}}">` +
                         `${{initial}}</div>`;
-                    
+
                     li.innerHTML = `
                         <div class="author-info">
                             ${{avatarHtml}}
@@ -313,12 +313,12 @@ def generate_reports(data: dict[str, Any], out_dir: Path) -> None:
                     `;
                     list.appendChild(li);
                 }});
-                
+
                 if (Object.keys(data.git.authors).length === 0) {{
                     list.innerHTML = '<li>Нет данных</li>';
                 }}
                 modalBody.appendChild(list);
-            }} 
+            }}
             else if (type === 'composition') {{
                 modalTitle.innerText = 'Состав кода';
                 const statsDiv = document.createElement('div');
@@ -348,7 +348,7 @@ def generate_reports(data: dict[str, Any], out_dir: Path) -> None:
                 modalTitle.innerText = 'Сложность (0-10)';
                 const percentage = Math.min(100, (data.code.avg_complexity / 10) * 100);
                 const barColor = data.code.avg_complexity > 5 ? '#f85149' : '#3fb950';
-                
+
                 const container = document.createElement('div');
                 container.className = 'progress-container';
                 const barStyle = `width: ${{percentage}}%; background: ${{barColor}};`;
